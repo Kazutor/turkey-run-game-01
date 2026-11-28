@@ -56,6 +56,38 @@ export const DASH = {
 
 export const CORN = { points: 10, goldenPoints: 25, size: 26 };
 
+/** v2: Rex the farm dog. He runs in from the right and chases Pip: jump him
+ * like any other hazard, but he closes faster than the scroll, so the pilot
+ * (and the player) must jump earlier. First appearance late in stage 0. */
+export const DOG = {
+  width: 84, height: 52,
+  /** Extra px/s Rex gains on the scroll speed: he is visibly faster than the farm. */
+  chaseSpeed: 110,
+  /** Distance (m) of the first dog; then one every 11–16 s. */
+  firstAt: 300, intervalMin: 11, intervalMax: 16,
+};
+
+/** v2: power-ups. The feather blocks one stumble; the chilli is 3 s of fire. */
+export const POWERUP = {
+  shieldEveryMin: 22, shieldEveryMax: 30,
+  chiliEveryMin: 18, chiliEveryMax: 26,
+  chiliSeconds: 3,
+  /** Metres of farmer gap a chilli buys on pickup. */
+  chiliGap: 15,
+};
+
+/** v2: combo scoring. Corn in a row without a hit builds a multiplier. */
+export const COMBO = {
+  /** Seconds without a pickup before the combo drops. */
+  window: 4,
+  /** Pickups per multiplier step (x2 at 5, x3 at 10, x4 at 15). */
+  step: 5, maxMult: 4,
+};
+
+/** v2: the final sprint — the last 150 m run faster and the farmer closes in. */
+export const FINAL_SPRINT_AT = 1350;
+export const FINAL_SPRINT_BOOST = 1.1;
+
 /** Seconds of play per stage; the last stage ends at the woods gate. */
 export const STAGE_LENGTH = 500;
 

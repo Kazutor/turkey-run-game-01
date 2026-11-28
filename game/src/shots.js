@@ -1,16 +1,16 @@
-// The screenshot scenes behind ?shot=start|play|end&variant=x&seed=N. Each one
+// The screenshot scenes behind ?shot=start|play|end|dog&variant=x&seed=N. Each one
 // plays the real rules forward from a fresh world for a fixed number of steps,
 // steered by an autopilot, so the frame is what a short game really looks like
 // and the same seed always gives the same frame. The play pilot looks ahead
 // and keeps all its lives; the end pilot reacts late, so it is caught out once
 // the hazards speed up, as a hurried player is.
 
-import { FIELD, STEP, TURKEY } from './config.js';
-import { EVENT_OVER, KIND_KNIFE, KIND_MUD } from './world.js';
+import { DOG, FIELD, STEP, TURKEY } from './config.js';
+import { EVENT_OVER, KIND_DOG, KIND_KNIFE, KIND_MUD } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
 const START_SECONDS = 5;
-const PLAY_SECONDS = 24;
+const PLAY_SECONDS = 30;
 const END_LIMIT_SECONDS = 600;
 
 /**
@@ -48,8 +48,10 @@ export function autopilot(state, late = 0) {
   }
   const input = { jump: false, slide: false, dash: false };
   if (!nearest) return input;
+  // v2: Rex closes at the scroll speed PLUS his chase speed — jump earlier.
+  const closing = nearest.kind === KIND_DOG ? speed + DOG.chaseSpeed : speed;
   const gapPx = nearest.x - (p.x + TURKEY.width);
-  const gapSeconds = gapPx / Math.max(1, speed);
+  const gapSeconds = gapPx / Math.max(1, closing);
   if (nearest.kind === KIND_KNIFE) {
     // Slide when the knife is a third of a second out: the slide outlasts its pass.
     if (gapSeconds <= 0.3 - late) input.slide = true;
@@ -57,7 +59,7 @@ export function autopilot(state, late = 0) {
   }
   const window = jumpWindow(nearest.y);
   if (!window) return input;
-  const passSeconds = (TURKEY.width + nearest.w) / Math.max(1, speed);
+  const passSeconds = (TURKEY.width + nearest.w) / Math.max(1, closing);
   // The pass must start after Pip's feet clear the top (t1) and end before
   // they drop back below it (t2): the lead lives in [t1, t2 - pass]. Centre
   // it there; a late pilot jumps past the early edge and clips the top.
@@ -70,11 +72,57 @@ export function autopilot(state, late = 0) {
 }
 
 /**
- * Set `world` to the named scene (start, play or end; any other name is start)
+ * Set `world` to the named scene (start, play, end or dog; any other name is start)
  * and return the screen to draw over it and the best score to show.
  */
 export function stageShot(name, world) {
   world.reset();
+  if (name === 'dog') {
+    // v2 cover: a staged showcase of the new stuff — Pip mid-jump over Rex,
+    // a feather shield floating ahead, combo x3 on the meter. Steered to a
+    // real mid-run state first, then the pieces are placed by hand so the
+    // frame is the same on every seed.
+    for (let i = 0; i < 26 / STEP; i += 1) {
+      const events = world.step(STEP, autopilot(world.state, 0), false);
+      if (events & EVENT_OVER) break;
+    }
+    const s = world.state;
+    s.distance = 520;
+    s.stage = 1;
+    s.stageFlash = 0;
+    s.combo = 12;
+    s.comboTimer = 4;
+    s.multiplier = 3;
+    s.shield = true;
+    s.farmerGap = 140;
+    const p = s.player;
+    // Pip at the top of his jump, right over Rex's back.
+    p.y = FIELD.groundY - TURKEY.height - 64;
+    p.vy = -260;
+    p.onGround = false;
+    const dog = s.obstacles.find((o) => !o.active);
+    if (dog) {
+      dog.active = true;
+      dog.kind = KIND_DOG;
+      dog.w = DOG.width;
+      dog.h = DOG.height;
+      dog.x = 372;
+      dog.y = FIELD.groundY - DOG.height;
+      dog.passed = false;
+      dog.spin = 0;
+      dog.chase = DOG.chaseSpeed;
+    }
+    const feather = s.pickups.find((pk) => !pk.active);
+    if (feather) {
+      feather.active = true;
+      feather.ptype = 'shield';
+      feather.golden = false;
+      feather.taken = false;
+      feather.x = 780;
+      feather.y = FIELD.groundY - 46;
+    }
+    return { screen: SCREEN_PLAY, best: Math.floor(s.score) };
+  }
   if (name !== 'play' && name !== 'end') {
     for (let i = 0; i < START_SECONDS / STEP; i += 1) {
       world.step(STEP, { jump: false, slide: false, dash: false }, true);

@@ -10,7 +10,7 @@
 // autopilot headlessly to the escape and reports it in window.__selftest.
 import { BEST_KEY, DEFAULT_VARIANT, STEP, VARIANTS } from './config.js';
 import { createRandom } from './random.js';
-import { createWorld, EVENT_ESCAPED, EVENT_HIT, EVENT_OVER, EVENT_PICKUP, EVENT_STAGE } from './world.js';
+import { createWorld, EVENT_BLOCK, EVENT_CHILI, EVENT_DOG, EVENT_ESCAPED, EVENT_HIT, EVENT_OVER, EVENT_PICKUP, EVENT_SHIELD, EVENT_STAGE } from './world.js';
 import { ACTION_CONFIRM, ACTION_DASH, ACTION_JUMP, ACTION_PAUSE, ACTION_SLIDE, createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
@@ -152,16 +152,38 @@ function runGame() {
       world.step(STEP, { jump: false, slide: false, dash: false }, true);
       return;
     }
+    // v2: the jump/slide/dash sounds existed in v1 but were never wired up.
+    const wasGrounded = world.state.player.onGround;
+    const wasSliding = world.state.player.sliding;
     const events = world.step(STEP, {
       jump: Boolean(actions & ACTION_JUMP),
       slide: input.sliding(),
       dash: Boolean(actions & ACTION_DASH),
     }, false);
+    if (actions & ACTION_JUMP && wasGrounded && !world.state.player.onGround) audio.jump();
+    if (input.sliding() && !wasSliding) audio.slide();
+    if (actions & ACTION_DASH) audio.dash();
     if (events & EVENT_HIT) {
       audio.hit();
       announce(world.state.lives === 1 ? 'Hit. 1 life left.' : `Hit. ${world.state.lives} lives left.`);
     }
+    if (events & EVENT_BLOCK) {
+      audio.shield();
+      announce('The feather shield saved you! One hit blocked.');
+    }
     if (events & EVENT_PICKUP) audio.coin(false);
+    if (events & EVENT_SHIELD) {
+      audio.shield();
+      announce('Feather shield! It blocks one hit.');
+    }
+    if (events & EVENT_CHILI) {
+      audio.chili();
+      announce('Chili boost! Three seconds of fire.');
+    }
+    if (events & EVENT_DOG) {
+      audio.bark();
+      announce('Rex the farm dog is loose! Jump him!');
+    }
     if (events & EVENT_STAGE) {
       audio.fanfare();
       announce(`${variant.stages[world.state.stage]}. The farmer is still behind you.`);

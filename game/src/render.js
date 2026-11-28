@@ -4,7 +4,10 @@
 // assets at all. Screens: title, play, paused, over (caught or escaped).
 
 import { CORN, ESCAPE_DISTANCE, FARMER, FIELD, FONT, LIVES, TURKEY, VARIANTS } from './config.js';
-import { KIND_FENCE, KIND_HAY, KIND_KNIFE, KIND_MUD, KIND_OVEN, KIND_PUMPKIN } from './world.js';
+import {
+  KIND_DOG, KIND_FENCE, KIND_HAY, KIND_KNIFE, KIND_MUD, KIND_OVEN, KIND_PUMPKIN,
+  PTYPE_CHILI, PTYPE_SHIELD,
+} from './world.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -336,6 +339,124 @@ export function createRenderer(canvas) {
     ctx.fill();
   }
 
+  // --- v2: Rex the farm dog — brown, floppy ears, tail up, mouth open, coming fast. ---
+  function drawDog(x, y, w, h, phase, time) {
+    const wag = Math.sin(time * 14) * 0.35;
+    const legSwing = Math.sin(phase * 2.2) * 0.6;
+    ctx.save();
+    ctx.translate(x, y + h);
+    // Tail, wagging hard: he loves the chase.
+    ctx.strokeStyle = '#6b4423';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-w + 12, -h + 12);
+    ctx.quadraticCurveTo(-w - 6, -h - 6 + wag * 18, -w - 2, -h - 22 + wag * 22);
+    ctx.stroke();
+    // Legs, mid-stride.
+    ctx.strokeStyle = '#4a2f18';
+    ctx.lineWidth = 7;
+    for (const side of [-1, 1]) {
+      const swing = legSwing * side;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.28 + side * 14, -16);
+      ctx.lineTo(-w * 0.28 + side * 14 + swing * 20, 0);
+      ctx.stroke();
+    }
+    // Body.
+    ctx.fillStyle = '#8a5a2b';
+    ctx.beginPath();
+    ctx.ellipse(-w / 2, -h + 22, w / 2 - 6, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Head, low and forward, ears flapping back.
+    ctx.fillStyle = '#7a4a22';
+    ctx.beginPath();
+    ctx.arc(2, -h + 8, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#5a3418';
+    ctx.beginPath();
+    ctx.ellipse(-8, -h + 2, 9, 16, 0.5 + wag * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    // Snout, open mouth, tongue out.
+    ctx.fillStyle = '#a0663a';
+    ctx.beginPath();
+    ctx.ellipse(16, -h + 12, 12, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e5534b';
+    ctx.beginPath();
+    ctx.ellipse(20, -h + 18, 6, 4, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    // Eye, fixed on Pip.
+    ctx.fillStyle = '#1c1c1c';
+    ctx.beginPath();
+    ctx.arc(6, -h + 2, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // --- v2: the feather shield — a golden feather with a soft glow. ---
+  function drawShieldPickup(x, y, time) {
+    const bob = Math.sin(time * 5 + x * 0.05) * 3;
+    const glow = 0.5 + Math.sin(time * 6) * 0.25;
+    ctx.save();
+    ctx.translate(x, y + bob);
+    ctx.fillStyle = `rgba(158, 208, 106, ${0.25 + glow * 0.2})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.rotate(-0.5);
+    ctx.fillStyle = '#e8f5c8';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 7, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7fae4c';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(0, 18);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // --- v2: the chilli — red, with a little flame licking off it. ---
+  function drawChiliPickup(x, y, time) {
+    const bob = Math.sin(time * 5 + x * 0.05) * 3;
+    const flick = Math.sin(time * 9) * 2;
+    ctx.save();
+    ctx.translate(x, y + bob);
+    ctx.fillStyle = '#ff9d5c';
+    ctx.beginPath();
+    ctx.moveTo(0, -22 - flick);
+    ctx.quadraticCurveTo(7, -10, 3, -2);
+    ctx.quadraticCurveTo(-4, -10, 0, -22 - flick);
+    ctx.fill();
+    ctx.fillStyle = '#e5534b';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 9, 14, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#7a2c14';
+    ctx.fillRect(-2, -14, 4, 8);
+    ctx.restore();
+  }
+
+  // --- v2: floating score popups ("+10", "COMBO x3!", "SHIELD SAVED YOU!"). ---
+  function drawPopups(state) {
+    for (const pp of state.popups) {
+      if (!pp.active) continue;
+      const alpha = clamp(1 - pp.t / pp.ttl, 0, 1);
+      ctx.globalAlpha = alpha;
+      ctx.font = `800 22px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(20, 14, 8, 0.8)';
+      ctx.strokeText(pp.text, pp.x, pp.y);
+      ctx.fillStyle = pp.color;
+      ctx.fillText(pp.text, pp.x, pp.y);
+      ctx.globalAlpha = 1;
+    }
+  }
+
   function drawCorn(x, y, golden, time) {
     const bob = Math.sin(time * 5 + x * 0.05) * 3;
     ctx.save();
@@ -539,6 +660,27 @@ export function createRenderer(canvas) {
     }
     text(`STAGE ${s.stage + 1}/3 · ${variant.stages[s.stage]}`, 40, 62, 15, pal.muted, 'left');
     text(`BEST ${best}`, FIELD.width / 2, 62, 15, pal.muted);
+    // v2: combo badge — the multiplier is the score chase, so it shows big.
+    if (s.multiplier > 1) {
+      ctx.fillStyle = 'rgba(242, 201, 76, 0.92)';
+      roundRect(FIELD.width / 2 - 62, 76, 124, 30, 8);
+      ctx.fill();
+      text(`COMBO x${s.multiplier}`, FIELD.width / 2, 92, 18, '#2b1d12');
+    }
+    // v2: feather shield icon next to the hearts while one is held.
+    if (s.shield) {
+      const sx = FIELD.width - 46 - LIVES * 36 - 30;
+      ctx.fillStyle = '#9ed06a';
+      ctx.beginPath();
+      ctx.ellipse(sx, 32, 6, 13, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#5d8a2e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx + 4, 20);
+      ctx.lineTo(sx - 4, 44);
+      ctx.stroke();
+    }
     // Farmer gap bar: how close Bram is.
     const barX = FIELD.width - 360;
     const barW = 300;
@@ -560,6 +702,17 @@ export function createRenderer(canvas) {
     roundRect(40, FIELD.height - 34, dashW * (s.dashMeter / 100), 12, 6);
     ctx.fill();
     text('DASH [SHIFT]', 40 + dashW + 10, FIELD.height - 28, 13, pal.muted, 'left');
+    // v2: chilli timer under the dash meter while the boost burns.
+    if (s.chiliLeft > 0) {
+      const cw = 180;
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      roundRect(40, FIELD.height - 56, cw, 10, 5);
+      ctx.fill();
+      ctx.fillStyle = '#ff5c39';
+      roundRect(40, FIELD.height - 56, cw * clamp(s.chiliLeft / 3, 0, 1), 10, 5);
+      ctx.fill();
+      text('CHILI!', 40 + cw + 10, FIELD.height - 51, 13, '#ff9d5c', 'left');
+    }
     // Stage banner.
     if (s.stageFlash > 0) {
       const alpha = clamp(s.stageFlash, 0, 1);
@@ -568,16 +721,38 @@ export function createRenderer(canvas) {
       text(s.stage === 3 ? 'THE WOODS ARE CLOSE — RUN!' : 'THE FARMER IS STILL BEHIND YOU', FIELD.width / 2, 232, 20, pal.gold);
       ctx.globalAlpha = 1;
     }
+    // v2: Rex warning banner, then the final-sprint banner.
+    if (s.dogFlash > 0) {
+      const alpha = clamp(s.dogFlash, 0, 1);
+      ctx.globalAlpha = alpha;
+      text('REX IS LOOSE!', FIELD.width / 2, 190, 54, '#ff9d5c');
+      text('JUMP THE FARM DOG!', FIELD.width / 2, 232, 20, pal.gold);
+      ctx.globalAlpha = 1;
+    }
+    if (s.sprintFlash > 0) {
+      const alpha = clamp(s.sprintFlash, 0, 1);
+      ctx.globalAlpha = alpha;
+      text('FINAL SPRINT!', FIELD.width / 2, 190, 54, pal.gold);
+      text('150m TO THE WOODS — DON\'T STOP!', FIELD.width / 2, 232, 20, pal.text);
+      ctx.globalAlpha = 1;
+    }
   }
 
   function drawWorld(state, variant, time) {
     const s = state;
     const p = s.player;
+    // v2: screen shake on a hit — a sine wobble scaled by the shake left.
+    ctx.save();
+    if (s.shake > 0) {
+      ctx.translate(Math.sin(time * 97) * 9 * s.shake, Math.cos(time * 113) * 7 * s.shake);
+    }
     drawBackground(state, variant, time);
     // Pickups.
     for (const pk of s.pickups) {
       if (!pk.active) continue;
-      if (variant.pickup === 'cranberry') drawCranberry(pk.x, pk.y, time);
+      if (pk.ptype === PTYPE_SHIELD) drawShieldPickup(pk.x, pk.y, time);
+      else if (pk.ptype === PTYPE_CHILI) drawChiliPickup(pk.x, pk.y, time);
+      else if (variant.pickup === 'cranberry') drawCranberry(pk.x, pk.y, time);
       else drawCorn(pk.x, pk.y, pk.golden, time);
     }
     // Hazards.
@@ -589,12 +764,37 @@ export function createRenderer(canvas) {
       else if (o.kind === KIND_OVEN) drawOven(o.x, o.y, o.w, o.h, variant, time);
       else if (o.kind === KIND_KNIFE) drawKnife(o.x, o.y, o.w, o.h, o.spin);
       else if (o.kind === KIND_MUD) drawMud(o.x, o.y, o.w, o.h);
+      else if (o.kind === KIND_DOG) drawDog(o.x, o.y, o.w, o.h, p.runPhase, time);
     }
     // The farmer, closing in from the left as the gap shrinks.
     const gapPx = s.farmerGap * 2.1;
     const farmerX = TURKEY.x - 60 - gapPx;
     if (farmerX > -140) {
       drawFarmer(Math.max(farmerX, 40), FIELD.groundY, p.runPhase * 1.1, s.farmerGap < 60);
+    }
+    // v2: chilli fire trail behind Pip while the boost burns.
+    if (s.chiliLeft > 0 && !s.over) {
+      for (let i = 0; i < 3; i += 1) {
+        const fx = p.x - 24 - i * 22 - Math.sin(time * 20 + i * 2) * 6;
+        const fy = p.y + TURKEY.height - 18 + Math.sin(time * 16 + i) * 5;
+        ctx.fillStyle = i === 0 ? 'rgba(255, 92, 57, 0.85)' : 'rgba(255, 157, 92, 0.6)';
+        ctx.beginPath();
+        ctx.ellipse(fx, fy, 12 - i * 3, 8 - i * 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // v2: dash speed lines.
+    if (s.dashing) {
+      ctx.strokeStyle = 'rgba(255, 246, 224, 0.5)';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i += 1) {
+        const ly = p.y + 8 + i * 18;
+        const lx = p.x - 30 - ((time * 900 + i * 130) % 160);
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(lx + 60, ly);
+        ctx.stroke();
+      }
     }
     // Pip.
     const flash = p.invulnerable > 0 && Math.floor(time * 12) % 2 === 0;
@@ -608,6 +808,16 @@ export function createRenderer(canvas) {
         variant,
       );
     }
+    // v2: a feather-shield bubble while one is held.
+    if (s.shield && !s.over) {
+      ctx.strokeStyle = 'rgba(158, 208, 106, 0.75)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(p.x + TURKEY.width / 2, p.y + TURKEY.height / 2, 58, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // v2: floating score popups.
+    drawPopups(s);
     // Low-gap danger vignette: the farmer is almost on you.
     if (s.farmerGap < 50 && !s.over) {
       const pulse = 0.12 + Math.sin(time * 8) * 0.06;
@@ -624,6 +834,7 @@ export function createRenderer(canvas) {
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, FIELD.width, FIELD.height);
     }
+    ctx.restore();
   }
 
   function drawTitle(state, variant, best, time) {
@@ -642,8 +853,8 @@ export function createRenderer(canvas) {
     text(variant.title, FIELD.width / 2, 148, 84, pal.text);
     text(variant.subtitle, FIELD.width / 2, 208, 24, pal.gold);
     text(variant.tagline, FIELD.width / 2, 244, 19, pal.muted);
-    text('3 STAGES · 6 HAZARDS · 3 LIVES · 1,500m TO FREEDOM', FIELD.width / 2, 282, 17, pal.text);
-    text('You are Pip the turkey. Thanksgiving is coming — RUN!', FIELD.width / 2, 312, 17, pal.muted);
+    text('3 STAGES · 7 HAZARDS · 2 POWER-UPS · 3 LIVES · 1,500m TO FREEDOM', FIELD.width / 2, 282, 17, pal.text);
+    text('NEW IN v2: REX THE FARM DOG · FEATHER SHIELDS · CHILI BOOSTS · COMBO x4', FIELD.width / 2, 312, 16, pal.gold);
     const blink = Math.sin(time * 4) > -0.2;
     if (blink) text('PRESS SPACE OR CLICK TO RUN', FIELD.width / 2, 392, 30, pal.text);
     text('SPACE / CLICK jump  ·  DOWN slide  ·  SHIFT dash  ·  P pause  ·  M mute', FIELD.width / 2, 446, 18, pal.muted);

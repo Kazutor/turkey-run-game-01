@@ -82,6 +82,19 @@ export function createAudio() {
     dash() {
       tone(300, 0.2, 'sine', 0.08, 0, 900);
     },
+    bark() {
+      // v2: Rex — two sharp barks.
+      tone(320, 0.08, 'square', 0.14, 0, 180);
+      tone(300, 0.1, 'square', 0.14, 0.12, 160);
+    },
+    shield() {
+      // v2: a bright little arpeggio when the feather saves Pip.
+      [880, 1174, 1568].forEach((f, i) => tone(f, 0.16, 'sine', 0.12, i * 0.07));
+    },
+    chili() {
+      // v2: a rising whoosh as the chilli kicks in.
+      tone(220, 0.3, 'sawtooth', 0.1, 0, 880);
+    },
     fanfare() {
       [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.14, i * 0.11));
     },
